@@ -8,6 +8,7 @@
 <div class="card">
   <h2>Send money to a friend</h2>
   <form method="post" action="{{ url_for('transfer') }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>To <input name="to" placeholder="username"></label>
     <label>Amount <input name="amount" placeholder="2.50"></label>
     <label>Message <input name="message" placeholder="Thanks!"></label>

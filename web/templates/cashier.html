@@ -3,6 +3,7 @@
 <div class="card">
   <h1>Top up a card</h1>
   <form method="post" action="{{ url_for('topup') }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Student <input name="username" placeholder="username"></label>
     <label>Amount <input name="amount" placeholder="10.00"></label>
     <button type="submit">Add money</button>

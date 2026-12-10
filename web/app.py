@@ -9,6 +9,7 @@ import hmac
 import time
 import base64
 import hashlib
+import secrets
 import subprocess
 from decimal import Decimal, InvalidOperation
 
@@ -16,7 +17,7 @@ import psycopg2
 import psycopg2.extras
 from flask import (
     Flask, request, session, redirect, url_for,
-    render_template, jsonify, flash,
+    render_template, jsonify, flash, abort,
 )
 
 # --- Configuration ------------------------------------------------------------
@@ -32,6 +33,38 @@ EXPORT_DIR = "/app/exports/"
 
 app = Flask(__name__)
 app.secret_key = SECRET_KEY
+
+# Defence in depth: the browser keeps the session cookie off most cross-site POSTs.
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+
+# --- CSRF protection ------------------------------------------------------------
+def csrf_token():
+    """One random secret per session. Our own forms print it; other sites cannot read it."""
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_urlsafe(32)
+    return session["csrf"]
+
+
+app.jinja_env.globals["csrf_token"] = csrf_token
+
+
+@app.before_request
+def check_csrf():
+    """Every state-changing POST must carry the session's token.
+
+    Not for /login (no session yet), and not for an API call with a Bearer
+    token: a browser never adds that header by itself, so another site
+    cannot make the call for you."""
+    if request.method != "POST" or request.endpoint == "login":
+        return None
+    if request.headers.get("Authorization", "").startswith("Bearer "):
+        return None
+    expected = session.get("csrf")
+    sent = request.form.get("csrf_token", "")
+    if not expected or not hmac.compare_digest(sent, expected):
+        abort(400, "CSRF token missing or wrong")
+    return None
 
 
 def log(msg):

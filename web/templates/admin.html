@@ -10,6 +10,7 @@
         <td>{{ u.id }}</td><td>{{ u.username }}</td><td>{{ u.role }}</td><td>{{ u.balance }}</td>
         <td>
           <form method="post" action="{{ url_for('admin_users') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="action" value="delete">
             <input type="hidden" name="user_id" value="{{ u.id }}">
             <button type="submit" class="small">Delete</button>
@@ -20,6 +21,7 @@
     </tbody>
   </table>
   <form method="post" action="{{ url_for('admin_users') }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="create">
     <label>Username <input name="username"></label>
     <label>Password <input name="password" type="password"></label>
@@ -33,10 +35,12 @@
 <div class="card">
   <h2>Server tools</h2>
   <form method="post" action="{{ url_for('admin_export_info') }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Export file <input name="name" placeholder="transactions-2026-11.csv"></label>
     <button type="submit">Show file info</button>
   </form>
   <form method="post" action="{{ url_for('admin_log_count') }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Word in the log <input name="word" placeholder="failure"></label>
     <button type="submit">Count lines</button>
   </form>
