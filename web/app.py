@@ -17,8 +17,10 @@ import psycopg2
 import psycopg2.extras
 from flask import (
     Flask, request, session, redirect, url_for,
-    render_template, jsonify, flash, abort,
+    render_template, jsonify, flash, abort, make_response,
 )
+
+from login_limiter import LoginLimiter
 
 # --- Configuration ------------------------------------------------------------
 DB_HOST = os.environ.get("DB_HOST", "db")
@@ -177,12 +179,24 @@ def index():
     return redirect(url_for("login"))
 
 
+LIMITER = LoginLimiter()
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     error = None
     if request.method == "POST":
         username = request.form.get("username", "")
         password = request.form.get("password", "")
+        # Count the tries. Over a limit, refuse before the password is looked at.
+        address = request.remote_addr or "unknown"
+        wait = LIMITER.seconds_to_wait(username, address)
+        if wait:
+            log(f"login throttled username={username!r} address={address} wait={wait}s")
+            response = make_response(render_template(
+                "login.html", error=f"Too many failed attempts. Try again in {wait} seconds."), 429)
+            response.headers["Retry-After"] = str(wait)
+            return response
         rows = query(
             "SELECT id, username, role FROM users "
             "WHERE username = %s AND password = %s",
@@ -190,6 +204,7 @@ def login():
         )
         if rows:
             user = rows[0]
+            LIMITER.record_success(username)
             session["user_id"] = user["id"]
             session["username"] = user["username"]
             session["role"] = user["role"]
@@ -198,6 +213,7 @@ def login():
             })
             log(f"login success user={user['username']} role={user['role']}")
             return redirect(url_for("index"))
+        LIMITER.record_failure(username, address)
         error = "Wrong username or password."
         log(f"login failure username={username!r}")
     return render_template("login.html", error=error)
