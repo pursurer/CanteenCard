@@ -15,6 +15,7 @@ from decimal import Decimal, InvalidOperation
 
 import psycopg2
 import psycopg2.extras
+from werkzeug.security import generate_password_hash, check_password_hash
 from flask import (
     Flask, request, session, redirect, url_for,
     render_template, jsonify, flash, abort, make_response,
@@ -100,7 +101,30 @@ def query(sql, params=None):
 
 # --- Passwords ----------------------------------------------------------------
 def hash_password(password):
+    """A slow, salted hash (scrypt). Two users with the same password get different hashes."""
+    return generate_password_hash(password)
+
+
+def _md5(password):
     return hashlib.md5(password.encode()).hexdigest()
+
+
+def check_password(stored, password):
+    """True if `password` matches `stored`. Old MD5 hashes still work, once:
+    login() replaces them with a new hash (see needs_rehash).
+
+    - "scrypt:..."        the normal hash;
+    - "md5$scrypt:..."    an old MD5 hash, hashed again with scrypt (db/init.sql);
+    - 32 hex characters   a raw MD5 hash, in a database made before this fix."""
+    if stored.startswith("md5$"):
+        return check_password_hash(stored[4:], _md5(password))
+    if len(stored) == 32 and all(c in "0123456789abcdef" for c in stored):
+        return hmac.compare_digest(stored, _md5(password))
+    return check_password_hash(stored, password)
+
+
+def needs_rehash(stored):
+    return stored.startswith("md5$") or len(stored) == 32
 
 
 # --- API tokens (JWT, HS256) --------------------------------------------------
@@ -198,12 +222,14 @@ def login():
             response.headers["Retry-After"] = str(wait)
             return response
         rows = query(
-            "SELECT id, username, role FROM users "
-            "WHERE username = %s AND password = %s",
-            (username, hash_password(password)),
+            "SELECT id, username, role, password FROM users WHERE username = %s",
+            (username,),
         )
-        if rows:
+        if rows and check_password(rows[0]["password"], password):
             user = rows[0]
+            if needs_rehash(user["password"]):
+                query("UPDATE users SET password = %s WHERE id = %s",
+                      (hash_password(password), user["id"]))
             LIMITER.record_success(username)
             session["user_id"] = user["id"]
             session["username"] = user["username"]

@@ -3,6 +3,11 @@
 
 DROP TABLE IF EXISTS transactions, users CASCADE;
 
+-- Passwords: the old seed had plain MD5 hashes (fast, no salt: a laptop guesses
+-- them in seconds). We cannot read the passwords back, so each old MD5 hash is
+-- hashed again with scrypt (salted and slow) and marked 'md5$'. At the next good
+-- login, web/app.py stores a normal scrypt hash of the password instead.
+
 CREATE TABLE users (
     id       SERIAL PRIMARY KEY,
     username TEXT UNIQUE NOT NULL,
@@ -22,23 +27,23 @@ CREATE TABLE transactions (
 );
 
 -- admin (id 1), cashiers (ids 2..3)
-INSERT INTO users (username,password,role,balance) VALUES ('admin','6ada084e96f5b497ba8b397fd641e9f5','admin',0);
-INSERT INTO users (username,password,role,balance) VALUES ('cashier.wu','c378985d629e99a4e86213db0cd5e70d','cashier',0);
-INSERT INTO users (username,password,role,balance) VALUES ('cashier.diaz','4c39e90d6a5c38a3f8a9b1f05840f240','cashier',0);
+INSERT INTO users (username,password,role,balance) VALUES ('admin','md5$scrypt:32768:8:1$qYJuqf7aKTsIlWZR$8ea2ae880774ffc53dd35802454d1f6c2c092b7ad0f1e01efc9edac5db062692aaa11d6dc0c40ec3c218284848897bbb3c4476dd5ef510e8736b14a70c1280a2','admin',0);
+INSERT INTO users (username,password,role,balance) VALUES ('cashier.wu','md5$scrypt:32768:8:1$St4WV14h3bqev5hX$d0211f822fc666787d7c27955025f49331ef045a7e1eda71688bf83c16916f1fc11c2505a9fac7d2bdbc2c17dfc22ddef795cef987a9729719ec8830092fda8f','cashier',0);
+INSERT INTO users (username,password,role,balance) VALUES ('cashier.diaz','md5$scrypt:32768:8:1$Oe2C4Q0iqFaoUrQZ$dca993497b2ec6f629e5a168d28d2e162c11da1afa2abeb0b4e864729818a9da8b9822184965c9418cd8660ada25b89bab0ea695852dbaf76f43a864c0dbb50b','cashier',0);
 
 -- students (ids 4..15)
-INSERT INTO users (username,password,role,balance) VALUES ('alice','15da1f78ad7d474862865bab1aab4d51','student',20.00);
-INSERT INTO users (username,password,role,balance) VALUES ('bob','f64ec58f956f20eb2b94f83a93d89993','student',12.50);
-INSERT INTO users (username,password,role,balance) VALUES ('carol','76725732e76a941ff7f1a2f38c067e9a','student',31.00);
-INSERT INTO users (username,password,role,balance) VALUES ('dave','5f69b00e9bbb4304d61d12867aa5e901','student',8.20);
-INSERT INTO users (username,password,role,balance) VALUES ('eve','b4b293cf828c50fc2432a8286d4c1ec5','student',45.00);
-INSERT INTO users (username,password,role,balance) VALUES ('frank','ae72f8bb484e2549b4655cf536917a42','student',3.80);
-INSERT INTO users (username,password,role,balance) VALUES ('grace','fd9197fe281a4e6824aeff0d73dc8fdc','student',17.40);
-INSERT INTO users (username,password,role,balance) VALUES ('heidi','5ae469c121b88dc7408f8ffe4acb27e6','student',22.00);
-INSERT INTO users (username,password,role,balance) VALUES ('ivan','fe2bca17ed0b598713aa4ef2bd82d7eb','student',9.90);
-INSERT INTO users (username,password,role,balance) VALUES ('judy','8efb6d0ae5882e507973ec61abd11cd1','student',60.00);
-INSERT INTO users (username,password,role,balance) VALUES ('mallory','8bb91762ee22e42c6c6a7b8d62756da4','student',14.30);
-INSERT INTO users (username,password,role,balance) VALUES ('niaj','62645d998d5e4e1268566af5def017ce','student',27.75);
+INSERT INTO users (username,password,role,balance) VALUES ('alice','md5$scrypt:32768:8:1$hp7pK9TOP8YH1z0J$f5db2fa97450c47a45d7d7598e4b9be86c347bcefe8cebdff4c9870c83189af74c42613198212b753c56b3c57fd5fc1dce0b91fcf62f060047b9d70f00c2fb03','student',20.00);
+INSERT INTO users (username,password,role,balance) VALUES ('bob','md5$scrypt:32768:8:1$80VkHdKHfo3BoRA0$10741a378f2fceea3cea15e03834c956f76125ee526b9c53bf46c35df0789d9927b847e636276520812750218e981c5893d1eed83d0d59f8b967d4e25d4ce3af','student',12.50);
+INSERT INTO users (username,password,role,balance) VALUES ('carol','md5$scrypt:32768:8:1$VVISo3qTy6tQfBpk$2aef6e22d95e72182c844dc84b23bc14452e33ae054a935ed463a405792c28cd3299416f31927bf33ce0c3fbd87ab8d84c14edcd1bb2cc01d06a44f7b3a04dad','student',31.00);
+INSERT INTO users (username,password,role,balance) VALUES ('dave','md5$scrypt:32768:8:1$za5woauw0RpBUg5q$ae14a6ce3c65798635f6cd6c38189c331ed282967f9e5e58eed75064ec075ba6de0e8f7f69b280f1e06e60bda6b3d06be5f4a5661bf53260380656c4287cc19e','student',8.20);
+INSERT INTO users (username,password,role,balance) VALUES ('eve','md5$scrypt:32768:8:1$5jJ5N38hnTYHaiw2$7e7d9160ec25e037480cab18eb2f84afd3d4dc5d4acfa127591286a726072716c7a77d9fd80a4fc9104895bded65f493ea2401b429763f81903b70f7ce784112','student',45.00);
+INSERT INTO users (username,password,role,balance) VALUES ('frank','md5$scrypt:32768:8:1$Tar6KPfh0DoL4ClH$5f9e4c23411d1bf1c70287fb11c966cbb36c7aab4894bb110be45761961a38a33a3b0e35790e61e0b0b9c742c0527d27c0ddcc0f8c3bcecd7629fcad28e661ce','student',3.80);
+INSERT INTO users (username,password,role,balance) VALUES ('grace','md5$scrypt:32768:8:1$tCJrNh8nVM7vGfjT$7485cdbc1d7f3d74c24f3dd98ebf629574682fd5db4e87db239b3a7a28e43ba796d71e0d5d71b87ab256ac1b4d8a539f41f695259745064e88f57cc8c2b9a761','student',17.40);
+INSERT INTO users (username,password,role,balance) VALUES ('heidi','md5$scrypt:32768:8:1$8oc3987uPLg1y7EO$3fc099df42a17178adfd9a1c2039a6540f469049003c8b2ecd1de7b7bb3afdfbd51b1e06c2e9501e6fd5971fa16547c5c9dad4467642b1a9bb156ad9be322499','student',22.00);
+INSERT INTO users (username,password,role,balance) VALUES ('ivan','md5$scrypt:32768:8:1$puL9FrUcpHpEmqw3$3203889039e68a00b9b4274f89e7962334b6dacae344817b9270dcc317229a2717ca0ca16bed7d40f2d306313a0665375164d7893a79207148f4b150f2ed1010','student',9.90);
+INSERT INTO users (username,password,role,balance) VALUES ('judy','md5$scrypt:32768:8:1$SzcOzz3Ku47MqFJt$613bb3b97cac69bc9cbe61cab251c917c10ee18426eddda3978f8e8f60599046ca488506c2cbf753ec1b91da313896b7c028282e614e641f0833f86d5fd0a2bf','student',60.00);
+INSERT INTO users (username,password,role,balance) VALUES ('mallory','md5$scrypt:32768:8:1$a8tZc6lfxfqCV1Hr$90fb7c3801a431e40d5e8e8c3d24fa9d4cc121b9aff02ddf9981887ea8a45a6c723b19b72260d7403aef9951dc09f6e5b372d180a5bc115857904507b55d07b1','student',14.30);
+INSERT INTO users (username,password,role,balance) VALUES ('niaj','md5$scrypt:32768:8:1$oVL0dbLqDgw1BbCE$9d65996a176f5616c5104b62e40fb4afca94e4c29d87a81d39ed9b8387171ed04b5d84c09c0772d6b26b85177ce58513b9f0451095bcced900eaa2d49e05841f','student',27.75);
 
 -- transactions (ids 1..25)
 INSERT INTO transactions (kind,from_id,to_id,amount,message,created_at) VALUES ('transfer',5,6,4.50,'Thanks for lunch!',TIMESTAMP '2026-11-02 12:00:00' + INTERVAL '1 days');
