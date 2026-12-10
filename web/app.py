@@ -354,9 +354,15 @@ def admin_export_info():
     if not login_required("admin"):
         return redirect(url_for("login"))
     name = request.form.get("name", "")
+    if "\x00" in name:
+        return render_admin("Refused: bad file name.")
+    base = os.path.realpath(EXPORT_DIR)
+    path = os.path.realpath(os.path.join(base, name))
+    if path != base and not path.startswith(base + os.sep):
+        return render_admin("Refused: the file must be in the exports folder.")
     result = subprocess.run(
-        "ls -l " + EXPORT_DIR + name,
-        shell=True, capture_output=True, text=True, timeout=10,
+        ["ls", "-l", "--", path],
+        capture_output=True, text=True, timeout=10,
     )
     log(f"admin export-info name={name!r}")
     return render_admin(result.stdout + result.stderr)
