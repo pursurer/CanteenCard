@@ -7,15 +7,18 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . /app
 
-# Log, export and backup folders, with one sample file in each.
-RUN mkdir -p /var/log/canteencard /app/exports /app/backups \
+# The app gets its own user (not root). It may write one thing: its log.
+# No config.env (the DB password comes from the environment) and no backups.
+RUN useradd --system --no-create-home canteencard \
+    && mkdir -p /var/log/canteencard /app/exports \
     && touch /var/log/canteencard/app.log \
     && printf 'receipt,kind,amount\n1,transfer,4.50\n2,topup,20.00\n' > /app/exports/transactions-2026-11.csv \
-    && printf 'DB_PASSWORD=canteen_pg_pw_2025\n' > /app/config.env \
-    && printf 'username,role,balance\nadmin,admin,0.00\ncashier.wu,cashier,0.00\nalice,student,20.00\n' \
-        > /app/backups/cards_backup.csv \
-    && chmod -R 0777 /var/log/canteencard /app/backups \
-    && chmod 0666 /app/config.env
+    && chown -R canteencard:canteencard /var/log/canteencard \
+    && chmod 0750 /var/log/canteencard \
+    && chmod 0640 /var/log/canteencard/app.log
+
+# Everything after this line runs as canteencard, not root.
+USER canteencard
 
 EXPOSE 5000
 
