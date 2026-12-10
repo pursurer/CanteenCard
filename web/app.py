@@ -293,7 +293,7 @@ def cashier():
 
 @app.route("/topup", methods=["POST"])
 def topup():
-    if not login_required():
+    if not login_required("cashier"):
         return redirect(url_for("login"))
     amount = parse_amount(request.form.get("amount"))
     username = request.form.get("username", "").strip()
