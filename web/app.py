@@ -185,10 +185,15 @@ def login_required(role=None):
 
 
 def parse_amount(text):
-    """Read a money amount typed by the user. Returns None if it is not a number."""
+    """Read a money amount typed by the user. Returns None if it is not a number.
+
+    NaN and Infinity are Decimal values too, but not amounts of money."""
     try:
-        return Decimal(text).quantize(Decimal("0.01"))
-    except (InvalidOperation, TypeError):
+        amount = Decimal(text)
+        if not amount.is_finite():
+            return None
+        return amount.quantize(Decimal("0.01"))
+    except (InvalidOperation, TypeError, ValueError):
         return None
 
 
@@ -283,16 +288,28 @@ def transfer():
         "SELECT id FROM users WHERE username = %s AND role = 'student'",
         (request.form.get("to", "").strip(),),
     )
-    if amount is None or not friend or friend[0]["id"] == me:
+    if amount is None or amount <= 0 or not friend or friend[0]["id"] == me:
         flash("Transfer refused: check the name and the amount.")
         return redirect(url_for("wallet"))
-    query("UPDATE users SET balance = balance - %s WHERE id = %s", (amount, me))
-    query("UPDATE users SET balance = balance + %s WHERE id = %s", (amount, friend[0]["id"]))
-    query(
+    # The rules of money: you send more than zero, and only money you have.
+    # One SQL statement is one transaction: the money leaves your card, reaches
+    # your friend and gets a receipt together, or nothing happens. Two transfers
+    # at the same time cannot both pass the balance check.
+    moved = query(
+        "WITH debit AS ("
+        "  UPDATE users SET balance = balance - %(amount)s"
+        "  WHERE id = %(me)s AND balance >= %(amount)s RETURNING id"
+        "), credit AS ("
+        "  UPDATE users SET balance = balance + %(amount)s"
+        "  WHERE id = %(to)s AND EXISTS (SELECT 1 FROM debit) RETURNING id"
+        ") "
         "INSERT INTO transactions (kind, from_id, to_id, amount, message) "
-        "VALUES ('transfer', %s, %s, %s, %s)",
-        (me, friend[0]["id"], amount, message),
+        "SELECT 'transfer', %(me)s, %(to)s, %(amount)s, %(message)s FROM credit RETURNING id",
+        {"amount": amount, "me": me, "to": friend[0]["id"], "message": message},
     )
+    if not moved:
+        flash("Transfer refused: not enough money on your card.")
+        return redirect(url_for("wallet"))
     log(f"transfer from={session['username']} to_id={friend[0]['id']} amount={amount}")
     flash("Money sent.")
     return redirect(url_for("wallet"))
