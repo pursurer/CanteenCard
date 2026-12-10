@@ -27,7 +27,9 @@ CREATE TABLE transactions (
 );
 
 -- admin (id 1), cashiers (ids 2..3)
-INSERT INTO users (username,password,role,balance) VALUES ('admin','md5$scrypt:32768:8:1$qYJuqf7aKTsIlWZR$8ea2ae880774ffc53dd35802454d1f6c2c092b7ad0f1e01efc9edac5db062692aaa11d6dc0c40ec3c218284848897bbb3c4476dd5ef510e8736b14a70c1280a2','admin',0);
+-- The old admin password is in the Git history (.env, commit 4b89c81), so it
+-- was changed. The new one is not in this repository.
+INSERT INTO users (username,password,role,balance) VALUES ('admin','scrypt:32768:8:1$iobFUjeHEHW4SknO$971daf082f85ac817ceba41d18c00a39532942f5d64bd5d0e93975e483d4c0c8e971170cde4a710451f70ce2a7d37f7ad24a1d2b7a5c82b5c4c7421ca90f9378','admin',0);
 INSERT INTO users (username,password,role,balance) VALUES ('cashier.wu','md5$scrypt:32768:8:1$St4WV14h3bqev5hX$d0211f822fc666787d7c27955025f49331ef045a7e1eda71688bf83c16916f1fc11c2505a9fac7d2bdbc2c17dfc22ddef795cef987a9729719ec8830092fda8f','cashier',0);
 INSERT INTO users (username,password,role,balance) VALUES ('cashier.diaz','md5$scrypt:32768:8:1$Oe2C4Q0iqFaoUrQZ$dca993497b2ec6f629e5a168d28d2e162c11da1afa2abeb0b4e864729818a9da8b9822184965c9418cd8660ada25b89bab0ea695852dbaf76f43a864c0dbb50b','cashier',0);
 
