@@ -28,7 +28,9 @@ DB_HOST = os.environ.get("DB_HOST", "db")
 DB_NAME = os.environ.get("DB_NAME", "canteencard")
 DB_USER = os.environ.get("DB_USER", "canteencard")
 DB_PASSWORD = os.environ.get("POSTGRES_PASSWORD", "")
-JWT_SECRET = os.environ.get("JWT_SECRET", "supersecret")
+# No weak default. Set JWT_SECRET in .env (not in Git) to keep tokens valid
+# across restarts; without it, the app makes a random secret when it starts.
+JWT_SECRET = os.environ.get("JWT_SECRET") or secrets.token_urlsafe(32)
 SECRET_KEY = os.environ.get("SECRET_KEY", "dev-session-key")
 
 LOG_FILE = os.environ.get("CANTEENCARD_LOG", "/var/log/canteencard/app.log")

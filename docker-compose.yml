@@ -24,6 +24,7 @@ services:
       DB_USER: canteencard
       POSTGRES_PASSWORD: canteen_pg_pw_2025
       SECRET_KEY: dev-session-key
+      JWT_SECRET: ${JWT_SECRET:-}
     ports:
       - "8081:5000"
     depends_on:
