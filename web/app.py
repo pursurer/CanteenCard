@@ -58,12 +58,12 @@ app.jinja_env.globals["csrf_token"] = csrf_token
 def check_csrf():
     """Every state-changing POST must carry the session's token.
 
-    Not for /login (no session yet), and not for an API call with a Bearer
-    token: a browser never adds that header by itself, so another site
-    cannot make the call for you."""
-    if request.method != "POST" or request.endpoint == "login":
-        return None
-    if request.headers.get("Authorization", "").startswith("Bearer "):
+    Not for /login (no session yet), and not for /api/topup: it reads only a
+    JSON body. A form on another site cannot send JSON, and a script on
+    another site must first ask the browser (CORS), which this app never
+    allows. A cashier's script can call it with the session cookie or a
+    Bearer token."""
+    if request.method != "POST" or request.endpoint in ("login", "api_topup"):
         return None
     expected = session.get("csrf")
     sent = request.form.get("csrf_token", "")
