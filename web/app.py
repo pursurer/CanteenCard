@@ -221,7 +221,7 @@ def login():
         password = request.form.get("password", "")
         # Count the tries. Over a limit, refuse before the password is looked at.
         address = request.remote_addr or "unknown"
-        wait = LIMITER.seconds_to_wait(username, address)
+        wait, stamp = LIMITER.start(username, address)
         if wait:
             log(f"login throttled username={username!r} address={address} wait={wait}s")
             response = make_response(render_template(
@@ -237,7 +237,7 @@ def login():
             if needs_rehash(user["password"]):
                 query("UPDATE users SET password = %s WHERE id = %s",
                       (hash_password(password), user["id"]))
-            LIMITER.record_success(username)
+            LIMITER.succeeded(username, address, stamp)
             session["user_id"] = user["id"]
             session["username"] = user["username"]
             session["role"] = user["role"]
@@ -246,7 +246,6 @@ def login():
             })
             log(f"login success user={user['username']} role={user['role']}")
             return redirect(url_for("index"))
-        LIMITER.record_failure(username, address)
         error = "Wrong username or password."
         log(f"login failure username={username!r}")
     return render_template("login.html", error=error)

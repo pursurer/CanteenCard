@@ -2,13 +2,19 @@
 
 Two counters, both sliding windows kept in memory:
 
-* per account  - ACCOUNT_MAX wrong passwords for one username, then wait;
-* per address  - ADDRESS_MAX wrong passwords from one address (any usernames), then wait.
+* per account  - ACCOUNT_MAX tries for one username, then wait;
+* per address  - ADDRESS_MAX tries from one address (any usernames), then wait.
 
-A request that is over a limit is refused BEFORE the password is checked, so a
-correct guess during the wait gives the attacker nothing. The wait is temporary:
-the oldest counted failure ages out of the window and the door opens again, so
-an attacker cannot lock a student out for good, only for the length of one window.
+Every try is counted BEFORE the password is checked, in the same locked step
+as the limit check, so a hundred requests sent at the same moment cannot all
+get past the check. A right password gives its try back. A request that is
+over a limit is refused before the password is checked, so a correct guess
+during the wait gives the attacker nothing.
+
+The price: someone who knows a username can keep that account waiting by
+sending ACCOUNT_MAX wrong passwords in every window. Behind Docker, every
+local client has the same address, so the address limit counts all of them
+together.
 """
 
 import threading
@@ -37,44 +43,55 @@ class LoginLimiter:
         return username.strip().lower()
 
     def _recent(self, table, key, now):
-        """Failures of `key` still inside the window (oldest first)."""
-        failures = table.get(key)
-        if failures is None:
+        """Tries of `key` still inside the window (oldest first)."""
+        tries = table.get(key)
+        if tries is None:
             return None
-        while failures and failures[0] <= now - self.window:
-            failures.popleft()
-        if not failures:
+        while tries and tries[0] <= now - self.window:
+            tries.popleft()
+        if not tries:
             del table[key]
             return None
-        return failures
+        return tries
 
     def _wait(self, table, key, limit, now):
-        failures = self._recent(table, key, now)
-        if failures is not None and len(failures) >= limit:
-            return max(1, int(failures[0] + self.window - now) + 1)
+        tries = self._recent(table, key, now)
+        if tries is not None and len(tries) >= limit:
+            return max(1, int(tries[0] + self.window - now) + 1)
         return 0
 
-    def seconds_to_wait(self, username, address):
-        """0 if the attempt may go on, else seconds until the longer of the two waits ends."""
-        now = self.clock()
-        with self._lock:
-            return max(
-                self._wait(self._accounts, self._account_key(username), self.account_max, now),
-                self._wait(self._addresses, address, self.address_max, now),
-            )
+    def _add(self, table, key, now):
+        if self._recent(table, key, now) is None:
+            if len(table) >= MAX_KEYS:
+                table.pop(next(iter(table)))  # oldest-created key goes first
+            table[key] = deque()
+        table[key].append(now)
 
-    def record_failure(self, username, address):
-        now = self.clock()
-        with self._lock:
-            for table, key in ((self._accounts, self._account_key(username)),
-                               (self._addresses, address)):
-                if self._recent(table, key, now) is None:
-                    if len(table) >= MAX_KEYS:
-                        table.pop(next(iter(table)))  # oldest-created key goes first
-                    table[key] = deque()
-                table[key].append(now)
+    def start(self, username, address):
+        """Call this before the password is checked.
 
-    def record_success(self, username):
-        """A correct login clears that account's count. The address count stays."""
+        Returns (seconds_to_wait, stamp). If seconds_to_wait is 0, the try is
+        already counted; pass the stamp to succeeded() if the password is right."""
+        now = self.clock()
+        account = self._account_key(username)
+        with self._lock:
+            wait = max(self._wait(self._accounts, account, self.account_max, now),
+                       self._wait(self._addresses, address, self.address_max, now))
+            if wait:
+                return wait, None
+            self._add(self._accounts, account, now)
+            self._add(self._addresses, address, now)
+            return 0, now
+
+    def succeeded(self, username, address, stamp):
+        """The password was right: clear the account's count and give back this try."""
         with self._lock:
             self._accounts.pop(self._account_key(username), None)
+            tries = self._addresses.get(address)
+            if tries is not None:
+                try:
+                    tries.remove(stamp)
+                except ValueError:
+                    pass
+                if not tries:
+                    del self._addresses[address]
