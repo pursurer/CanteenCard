@@ -290,6 +290,44 @@ def wallet():
                            token=session.get("token"))
 
 
+def move_money(sender_id, receiver_id, amount, message):
+    """The rules of money: you send more than zero (checked by the caller), and
+    only money you have. Everything happens in ONE database transaction: the
+    money leaves your card, reaches your friend and gets a receipt together, or
+    nothing changes. Returns False if the sender does not have the money or a
+    card is gone."""
+    conn = get_db()
+    conn.autocommit = False
+    try:
+        cur = conn.cursor()
+        # Lock both cards, always lowest id first. Two transfers at the same time
+        # wait for each other, so they cannot both pass the balance check, and
+        # A->B with B->A cannot deadlock.
+        cur.execute(
+            "SELECT id, balance FROM users WHERE id IN (%s, %s) AND role = 'student' "
+            "ORDER BY id FOR UPDATE",
+            (sender_id, receiver_id),
+        )
+        cards = {row["id"]: row["balance"] for row in cur.fetchall()}
+        if sender_id not in cards or receiver_id not in cards or cards[sender_id] < amount:
+            conn.rollback()
+            return False
+        cur.execute("UPDATE users SET balance = balance - %s WHERE id = %s", (amount, sender_id))
+        cur.execute("UPDATE users SET balance = balance + %s WHERE id = %s", (amount, receiver_id))
+        cur.execute(
+            "INSERT INTO transactions (kind, from_id, to_id, amount, message) "
+            "VALUES ('transfer', %s, %s, %s, %s)",
+            (sender_id, receiver_id, amount, message),
+        )
+        conn.commit()
+        return True
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 @app.route("/transfer", methods=["POST"])
 def transfer():
     if not login_required("student"):
@@ -304,23 +342,7 @@ def transfer():
     if amount is None or amount <= 0 or not friend or friend[0]["id"] == me:
         flash("Transfer refused: check the name and the amount.")
         return redirect(url_for("wallet"))
-    # The rules of money: you send more than zero, and only money you have.
-    # One SQL statement is one transaction: the money leaves your card, reaches
-    # your friend and gets a receipt together, or nothing happens. Two transfers
-    # at the same time cannot both pass the balance check.
-    moved = query(
-        "WITH debit AS ("
-        "  UPDATE users SET balance = balance - %(amount)s"
-        "  WHERE id = %(me)s AND balance >= %(amount)s RETURNING id"
-        "), credit AS ("
-        "  UPDATE users SET balance = balance + %(amount)s"
-        "  WHERE id = %(to)s AND EXISTS (SELECT 1 FROM debit) RETURNING id"
-        ") "
-        "INSERT INTO transactions (kind, from_id, to_id, amount, message) "
-        "SELECT 'transfer', %(me)s, %(to)s, %(amount)s, %(message)s FROM credit RETURNING id",
-        {"amount": amount, "me": me, "to": friend[0]["id"], "message": message},
-    )
-    if not moved:
+    if not move_money(me, friend[0]["id"], amount, message):
         flash("Transfer refused: not enough money on your card.")
         return redirect(url_for("wallet"))
     log(f"transfer from={session['username']} to_id={friend[0]['id']} amount={amount}")
