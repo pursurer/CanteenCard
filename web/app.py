@@ -120,13 +120,21 @@ def check_password(stored, password):
     - 32 hex characters   a raw MD5 hash, in a database made before this fix."""
     if stored.startswith("md5$"):
         return check_password_hash(stored[4:], _md5(password))
-    if len(stored) == 32 and all(c in "0123456789abcdef" for c in stored):
+    if _is_raw_md5(stored):
         return hmac.compare_digest(stored, _md5(password))
     return check_password_hash(stored, password)
 
 
+def _is_raw_md5(stored):
+    return len(stored) == 32 and all(c in "0123456789abcdef" for c in stored)
+
+
 def needs_rehash(stored):
-    return stored.startswith("md5$") or len(stored) == 32
+    return stored.startswith("md5$") or _is_raw_md5(stored)
+
+
+# Checked when the username does not exist, so that login takes the same time.
+DUMMY_HASH = generate_password_hash(secrets.token_urlsafe(16))
 
 
 # --- API tokens (JWT, HS256) --------------------------------------------------
@@ -232,7 +240,11 @@ def login():
             "SELECT id, username, role, password FROM users WHERE username = %s",
             (username,),
         )
-        if rows and check_password(rows[0]["password"], password):
+        if not rows:
+            # Same work as for a real user, so the answer time does not tell
+            # which usernames exist.
+            check_password_hash(DUMMY_HASH, password)
+        elif check_password(rows[0]["password"], password):
             user = rows[0]
             if needs_rehash(user["password"]):
                 query("UPDATE users SET password = %s WHERE id = %s",
