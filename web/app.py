@@ -166,6 +166,8 @@ def verify_jwt(token: str):
         payload = json.loads(_b64url_decode(body_b64))
     except Exception:
         return None
+    if not isinstance(header, dict) or not isinstance(payload, dict):
+        return None
     if header.get("alg") != "HS256":
         return None
     if not hmac.compare_digest(_sign(header_b64 + "." + body_b64), signature):
